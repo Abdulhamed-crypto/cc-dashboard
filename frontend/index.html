@@ -1,0 +1,1518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Bring your coffee and enjoy ☕</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{--bg:#0d0e14;--panel:#161823;--card:#16182300;--line:#2a2d3d;--txt:#eceef5;--mut:#9097ad;--acc:#c5d92d;--on-acc:#1a1d05;--acc2:#7fb4ff;--err:#ff5d5d;--late:#ff5d5d;--ok:#5fd17e;--info:#7fb4ff;--purple:#a06bff}
+  *{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  body{margin:0;background:var(--bg);background-image:radial-gradient(rgba(255,255,255,.04) 1px, transparent 1px);background-size:24px 24px;color:var(--txt)}
+  #appView, #loginView{position:relative;z-index:1}
+  button{cursor:pointer;border:none;border-radius:10px;font-weight:600;font-size:14px;transition:transform .12s ease, opacity .12s ease, background .15s ease}
+  button:hover{opacity:.92}
+  .btn:active{transform:scale(.97)}
+  .stat{transition:transform .15s ease, border-color .15s ease}
+  .stat:hover{transform:translateY(-2px);border-color:var(--acc)}
+  .task{transition:transform .12s ease, border-color .15s ease}
+  .task:hover{border-color:var(--acc)}
+  .chart-card{transition:border-color .15s ease}
+  .chart-card:hover{border-color:var(--line)}
+  .charts{display:block}
+  .chart-summary{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px}
+  .cs-head{display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+  .cs-title{font-weight:600;font-size:14px}
+  .cs-toggle{color:var(--acc);font-size:12px}
+  .cs-text{color:var(--mut);font-size:13px;margin-top:8px;line-height:1.7}
+  .cs-canvas{max-width:340px;margin:14px auto 4px}
+  .btn{background:var(--acc);color:var(--on-acc);padding:11px 16px}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--mut)}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  input,select,textarea{width:100%;padding:11px 13px;border-radius:10px;border:1px solid var(--line);background:#101220;color:var(--txt);font-size:15px;font-family:inherit}
+  input:focus,textarea:focus{outline:none;border-color:var(--acc)}
+  .msg{font-size:13px;margin-top:10px;min-height:16px}.msg.err{color:var(--err)}.msg.ok{color:var(--ok)}
+  .hidden{display:none !important}
+  /* permission gating */
+  body.no-del .task-del, body.no-del [data-del], body.no-del [data-delp]{display:none !important}
+  body.no-edit #newTaskBtn, body.no-edit #addRowBtn, body.no-edit #saveBtn, body.no-edit .task-check{display:none !important}
+  .perm{font-size:13px;color:var(--txt);display:inline-flex;align-items:center;gap:7px;cursor:pointer;white-space:nowrap;background:#101220;border:1px solid var(--line);padding:7px 12px;border-radius:10px}
+  .perm:hover{border-color:var(--acc)}
+  .perm input{accent-color:var(--acc);width:15px;height:15px;flex:0 0 auto;margin:0}
+
+  /* login */
+  .login{max-width:420px;margin:8vh auto;padding:24px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px}
+  h1{font-size:22px;margin:0 0 4px}.sub{color:var(--mut);font-size:14px;margin:0 0 18px}
+  label{display:block;font-size:13px;color:var(--mut);margin:14px 0 6px}
+
+  /* app layout */
+  .app{display:grid;grid-template-columns:240px 1fr;height:100vh}
+  .side{background:var(--panel);border-right:1px solid var(--line);padding:18px;overflow:auto}
+  .main{padding:22px;overflow:auto}
+  .assist{position:fixed;left:16px;bottom:64px;width:340px;max-width:calc(100vw - 32px);height:460px;max-height:70vh;background:rgba(28,31,46,.6);backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);border:1px solid rgba(255,255,255,.14);border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.55);display:flex;flex-direction:column;z-index:60;animation:popIn .2s cubic-bezier(.2,.9,.3,1.3);overflow:hidden}
+  @media(max-width:1100px){.app{grid-template-columns:1fr}.side{display:none}}
+
+  .brand{font-weight:700;font-size:16px;color:var(--acc)}
+  .brandwrap{display:flex;align-items:center;gap:8px}
+  .brand-edit{cursor:pointer;font-size:12px;opacity:.6}
+  .brand-edit:hover{opacity:1}
+  .brand-tag{font-size:11px;color:var(--mut);margin:2px 0 18px}
+  .who{font-size:12px;color:var(--mut);margin-bottom:16px;word-break:break-all}
+  .ds-item{padding:9px 11px;border-radius:9px;cursor:pointer;font-size:13px;color:var(--mut);margin-bottom:4px}
+  .ds-item:hover{background:#101220}.ds-item.active{background:rgba(197,217,45,.12);color:var(--acc);border-left:2px solid var(--acc)}
+  .drop{border:2px dashed var(--line);border-radius:12px;padding:16px;text-align:center;color:var(--mut);font-size:13px;cursor:pointer;margin-top:10px}
+  .drop:hover{border-color:var(--acc)}
+
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .stat .k{color:var(--mut);font-size:12px}.stat .v{font-size:22px;font-weight:700;margin-top:3px}
+  .charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+  .chart-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .chart-card h3{margin:0 0 10px;font-size:14px}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:14px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{color:var(--mut);position:sticky;top:0;background:var(--panel)}
+  .tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;margin-top:10px}
+  /* Event Tracker table */
+  table.tracker{border-collapse:collapse;width:100%;font-size:13px}
+  table.tracker th, table.tracker td{border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:8px 10px;text-align:center;white-space:nowrap}
+  table.tracker thead th{background:#101220;color:var(--mut);font-weight:600;position:sticky;top:0}
+  table.tracker th.vstep{height:150px;vertical-align:bottom;padding:8px 4px}
+  table.tracker th.vstep span{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;color:var(--txt);font-size:12px}
+  table.tracker td:first-child, table.tracker th:first-child{text-align:left;position:sticky;left:0;background:var(--panel);z-index:1}
+  table.tracker input[type=text], table.tracker td input:not([type=checkbox]){background:transparent;border:1px solid transparent;color:var(--txt);padding:5px 6px;border-radius:6px;width:160px}
+  table.tracker td input:not([type=checkbox]):hover{border-color:var(--line)}
+  table.tracker td input:not([type=checkbox]):focus{border-color:var(--acc);background:#101220;outline:none}
+  table.tracker input[type=checkbox]{width:17px;height:17px;accent-color:var(--acc);cursor:pointer}
+  table.tracker .cbcell{padding:6px}
+  table.tracker .pct{font-weight:700;color:var(--acc)}
+  table.tracker .progress{letter-spacing:-2px;font-size:10px;max-width:130px;overflow:hidden}
+  table.tracker .delcell{cursor:pointer;color:var(--mut)}
+  table.tracker .delcell:hover{color:var(--err)}
+  table.tracker tbody tr:hover td{background:rgba(255,255,255,.02)}
+  .namecell{display:flex;align-items:center;gap:6px;min-width:200px}
+  .namecell input{min-width:150px}
+  #tableWrap table td:first-child, #tableWrap table th:first-child{min-width:210px}
+  .note-bell{cursor:pointer;font-size:15px;flex:0 0 auto;filter:grayscale(1);opacity:.45;transition:transform .12s}
+  .note-bell.on{filter:none;opacity:1}
+  .note-bell:hover{transform:scale(1.2);opacity:1}
+  #noteText{background:#101220;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:10px;font:inherit}
+  #noteText:focus{border-color:var(--acc);outline:none}
+  .monthsel{border:1px solid var(--line);border-radius:6px;padding:4px 6px;font-size:11px;cursor:pointer;background:#101220;color:var(--txt)}
+  .monthsel.ms-extended{background:rgba(95,209,126,.16);border-color:#5fd17e;color:#8ff0ad}
+  .monthsel.ms-ended{background:rgba(255,93,93,.14);border-color:#ff5d5d;color:#ff9a9a}
+  .monthsel.ms-notyet{background:rgba(255,176,60,.12);border-color:#ffb03c;color:#ffcf87}
+  .colhead{display:inline-flex;align-items:center;gap:6px}
+  .col-del{cursor:pointer;color:var(--mut);font-size:11px;opacity:0;transition:opacity .12s}
+  th:hover .col-del{opacity:.7}
+  .col-del:hover{color:var(--err);opacity:1}
+  body.no-edit .col-del, body.no-edit #addColBtn{display:none !important}
+  .event-filters{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px;font-size:14px}
+  .event-filters span{cursor:pointer;color:var(--mut);padding-bottom:3px;border-bottom:2px solid transparent;transition:color .15s}
+  .event-filters span:hover{color:var(--txt)}
+  .event-filters span.active{color:var(--acc);border-bottom-color:var(--acc);font-weight:600}
+  tr.dim{opacity:.32}
+  tr.hl-ended td{background:rgba(255,93,93,.16)}
+  tr.hl-extended td{background:rgba(95,209,126,.15)}
+  tr.hl-notyet td{background:rgba(255,184,107,.16)}
+  .table-head{display:flex;justify-content:space-between;align-items:center;margin-top:24px}
+  .table-head > div{display:flex;gap:8px}
+  .notifs{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+  .notif{padding:11px 14px;border-radius:10px;font-size:13px;display:flex;align-items:center;gap:8px}
+  .notif.warn{background:#3a2e12;border:1px solid #6b5316;color:#ffcf6b}
+  .notif.danger{background:#3a1818;border:1px solid #6b2020;color:#ff8b8b}
+  .notif.ok{background:#13301f;border:1px solid #1d5036;color:#7fe0a6}
+  .notif.late{background:#3a1414;border:1px solid #7a2020;color:#ff8b8b}
+  td input, td select{width:100%;background:transparent;border:1px solid transparent;color:var(--txt);font-size:12px;padding:4px 6px;border-radius:6px}
+  td input:hover, td select:hover{border-color:var(--line)}
+  td input:focus, td select:focus{outline:none;border-color:var(--acc);background:#101220}
+  td select option{background:#101220;color:var(--txt)}
+  .delcell{text-align:center;cursor:pointer;color:var(--mut)}
+  .delcell:hover{color:var(--err)}
+
+  /* assistant */
+  .assist-head{padding:16px;border-bottom:1px solid var(--line);font-weight:700;font-size:15px;display:flex;align-items:center}
+  .quick{display:flex;flex-wrap:wrap;gap:6px;padding:10px 14px;border-bottom:1px solid var(--line)}
+  .chip{background:#101220;border:1px solid var(--line);color:var(--mut);border-radius:18px;padding:6px 11px;font-size:12px}
+  .chip:hover{color:var(--txt);border-color:var(--acc)}
+  .chat{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+  .bubble{padding:10px 13px;border-radius:12px;font-size:13px;line-height:1.5;max-width:92%;white-space:pre-wrap}
+  .bubble.u{align-self:flex-end;background:var(--acc);color:var(--on-acc)}
+  .bubble.a{align-self:flex-start;background:#101220;border:1px solid var(--line)}
+  .composer{padding:12px;border-top:1px solid var(--line);display:flex;gap:8px}
+  .composer textarea{resize:none;height:42px}
+  .empty{color:var(--mut);font-size:13px;text-align:center;margin-top:40px}
+  .nav{margin-top:18px;display:flex;flex-direction:column;gap:6px}
+  .navbtn{width:100%;text-align:left;background:transparent;color:var(--mut);padding:10px 12px;border-radius:9px;font-size:14px}
+  .navbtn:hover{background:#101220;color:var(--txt)}
+  .navbtn.active{background:rgba(197,217,45,.14);color:var(--acc)}
+  .task-filters{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+  .filters-row{display:flex;gap:14px;margin-top:16px;flex-wrap:wrap}
+  .filters-row > div{flex:1;min-width:180px}
+  .filters-row label{display:block;font-size:12px;color:var(--mut);margin-bottom:5px}
+  .filters-row select{width:100%}
+  .task-event{font-size:11px;color:var(--acc);font-weight:600;margin-bottom:2px}
+  .chip.active{background:var(--acc);color:var(--on-acc);border-color:var(--acc)}
+  .task{display:block;padding:0;border:1px solid var(--line);border-radius:14px;margin-bottom:8px;background:var(--panel);animation:fadeUp .25s ease;overflow:hidden}
+  .task-row{display:flex;align-items:center;gap:12px;padding:13px 15px;cursor:pointer;transition:background .14s ease}
+  .task-row:hover{background:rgba(255,255,255,.03)}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+  .task.done{opacity:.55}
+  .task.done .task-title{text-decoration:line-through}
+  .task-check{width:20px;height:20px;border-radius:6px;border:1.5px solid var(--line);cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:13px}
+  .task-check.on{background:var(--ok);border-color:var(--ok);color:#06210f}
+  .task-body{flex:1;min-width:0}
+  .task-title{font-size:14px;color:var(--acc);font-weight:600}
+  .task-details{padding:14px 15px;border-top:1px solid var(--line);font-size:13px;display:grid;grid-template-columns:1fr 1fr;gap:8px;animation:fadeIn .18s ease}
+  .td-k{color:var(--mut);display:block;font-size:11px;margin-bottom:1px}
+  .task-meta{font-size:12px;color:var(--mut);margin-top:3px;display:flex;gap:10px;flex-wrap:wrap}
+  .pill-src,.pill-pri{padding:2px 8px;border-radius:20px;font-size:11px}
+  .pill-pri.high{background:#3a1818;color:#ff8b8b}.pill-pri.medium{background:#3a2e12;color:#ffcf6b}.pill-pri.low{background:#13301f;color:#7fe0a6}
+  .pill-src{background:#101220;border:1px solid var(--line);color:var(--mut)}
+  .pill-person{background:#252a40;color:#cdd9ee;padding:2px 8px;border-radius:20px;font-size:11px}
+  .task-del{color:var(--mut);cursor:pointer;flex-shrink:0}.task-del:hover{color:var(--err)}
+  .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;z-index:50;animation:fadeIn .18s ease}
+  .modal{background:rgba(28,31,46,.25);backdrop-filter:blur(26px) saturate(1.5);-webkit-backdrop-filter:blur(26px) saturate(1.5);border:1px solid rgba(255,255,255,.14);border-radius:20px;padding:26px;width:90%;max-width:440px;box-shadow:0 24px 60px rgba(0,0,0,.5);animation:popIn .22s cubic-bezier(.2,.9,.3,1.3)}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  @keyframes popIn{from{opacity:0;transform:scale(.92) translateY(10px)}to{opacity:1;transform:scale(1) translateY(0)}}
+  .modal h3{margin:0 0 16px;font-size:17px}
+  .opt-grid{display:flex;gap:10px;flex-wrap:wrap}
+  .opt{flex:1;min-width:110px;padding:18px 12px;border-radius:14px;border:1px solid var(--line);background:#101220;color:var(--txt);font-size:15px;transition:transform .14s ease, border-color .14s ease, background .14s ease}
+  .opt:active{transform:scale(.96)}
+  .opt:hover{border-color:var(--acc);background:#252a40}
+  .modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+  .sc-list{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+  .sc-list > div{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--txt)}
+  .sc-list > div > span:last-child{color:var(--mut);margin-left:auto}
+  .kbd{display:inline-block;min-width:22px;text-align:center;padding:2px 7px;border-radius:6px;border:1px solid var(--line);background:#101220;font-size:12px;font-weight:600;color:var(--acc)}
+  .help-fab{position:fixed;bottom:18px;left:18px;width:34px;height:34px;border-radius:50%;background:var(--panel);border:1px solid var(--line);color:var(--mut);font-size:15px;cursor:pointer;z-index:40}
+  .help-fab:hover{color:var(--acc);border-color:var(--acc)}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="loginView" class="login">
+  <div class="panel">
+    <h1>Bring your coffee and enjoy ☕</h1>
+    <p class="sub">Upload any sheet, PDF, or image — get a live dashboard + an AI assistant.</p>
+    <div id="stepEmail">
+      <label>Email</label>
+      <input id="email" type="email" placeholder="you@example.com" autocomplete="email" />
+      <button class="btn" id="sendBtn" style="width:100%;margin-top:14px">Send code</button>
+    </div>
+    <div id="stepOtp" class="hidden">
+      <label>Code sent to <span id="emailLabel"></span></label>
+      <input id="code" inputmode="numeric" maxlength="6" placeholder="6-digit code" />
+      <button class="btn" id="verifyBtn" style="width:100%;margin-top:14px">Verify & sign in</button>
+      <button class="btn ghost" id="backBtn" style="width:100%;margin-top:10px">← Different email</button>
+    </div>
+    <div id="loginMsg" class="msg"></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="appView" class="app hidden">
+  <aside class="side">
+    <div class="brandwrap">
+      <div class="brand" id="brandName">☕ C&amp;C</div>
+      <span class="brand-edit hidden" id="brandEdit" title="Edit name">✏️</span>
+    </div>
+    <div class="brand-tag" id="brandTag">Bring your coffee and enjoy ☕</div>
+    <div class="who" id="who"></div>
+    <input type="file" id="fileInput" class="hidden" accept=".xlsx,.xls,.csv,.tsv,.pdf,.png,.jpg,.jpeg,.webp,.gif" />
+    <div class="drop" id="drop">⬆ Upload file<br><small>Excel · CSV · PDF · Image</small></div>
+    <div id="uploadMsg" class="msg"></div>
+    <div style="margin-top:18px;font-size:12px;color:var(--mut)">YOUR DATASETS</div>
+    <div id="dsList" style="margin-top:8px"></div>
+    <div class="nav">
+      <button class="navbtn active" id="navDash">📊 Dashboard</button>
+      <button class="navbtn" id="navTasks">✅ Daily tasks</button>
+      <button class="navbtn" id="navPeople">👥 People</button>
+      <button class="navbtn" id="navTracker">📋 Event Tracker</button>
+      <button class="navbtn" id="navPartTime">🔌 API</button>
+      <button class="navbtn hidden" id="navAdmin">🛡️ Admin</button>
+    </div>
+    <button class="btn ghost" id="logoutBtn" style="width:100%;margin-top:20px">Logout</button>
+    <button id="assistOpen" style="width:100%;margin-top:10px;background:transparent;border:1px solid var(--line);color:var(--mut);padding:8px;border-radius:10px;font-size:12px">🤖 Ask AI</button>
+  </aside>
+
+  <main class="main" id="main">
+    <div class="empty" id="mainEmpty" style="margin-top:80px">Upload a file to generate your live dashboard.</div>
+    <div id="dashboard" class="hidden">
+      <h2 id="dsTitle" style="margin:0 0 16px"></h2>
+      <div id="notifs"></div>
+      <div class="stats" id="statRow"></div>
+      <div class="charts" id="chartGrid"></div>
+      <div class="table-head">
+        <h3 style="margin:0;font-size:15px">Events</h3>
+        <div>
+          <button class="btn" id="addRowBtn" style="padding:8px 14px">➕ Add event</button>
+          <button class="btn ghost" id="addColBtn" style="padding:8px 14px">➕ Add column</button>
+          <button class="btn ghost" id="saveBtn" style="padding:8px 14px">Save changes</button>
+          <button class="btn ghost hidden" id="alertAccessBtn" style="padding:8px 14px">🔔 Alert access</button>
+        </div>
+      </div>
+      <div class="event-filters" id="eventFilters"></div>
+      <div id="editMsg" class="msg"></div>
+      <div class="tablewrap" id="tableWrap"></div>
+    </div>
+
+    <!-- TASKS VIEW -->
+    <div id="tasksView" class="hidden">
+      <div class="table-head" style="margin-top:0">
+        <h2 style="margin:0">Daily tasks</h2>
+        <button class="btn" id="newTaskBtn" style="padding:9px 16px">➕ New task</button>
+      </div>
+      <div class="stats" id="taskStats" style="margin-top:16px"></div>
+      <div id="taskNotifs" class="notifs" style="margin-top:14px"></div>
+      <div class="filters-row">
+        <div>
+          <label>Filter by</label>
+          <select id="taskStatusFilter">
+            <option value="all">All tasks</option>
+            <option value="open">Open only</option>
+            <option value="done">Done only</option>
+            <option value="high">Priority: High</option>
+            <option value="medium">Priority: Medium</option>
+            <option value="low">Priority: Low</option>
+          </select>
+        </div>
+        <div>
+          <label>Event</label>
+          <select id="taskEventFilter"><option value="all">All events</option></select>
+        </div>
+        <div>
+          <label>Person</label>
+          <select id="taskPersonFilter"><option value="all">All people</option></select>
+        </div>
+      </div>
+      <div id="taskList" style="margin-top:14px"></div>
+    </div>
+
+    <!-- PEOPLE VIEW -->
+    <div id="peopleView" class="hidden">
+      <div class="table-head" style="margin-top:0">
+        <h2 style="margin:0">People</h2>
+      </div>
+      <p class="sub" style="margin-top:6px">Teammates you can assign tasks to. Managed by the admin.</p>
+      <div id="peopleList" style="margin-top:18px"></div>
+    </div>
+
+    <!-- API / integrations -->
+    <div id="partTimeView" class="hidden">
+      <div class="table-head" style="margin-top:0">
+        <h2 style="margin:0">API</h2>
+        <a href="parttime.html" target="_blank" class="btn ghost" style="padding:8px 14px;text-decoration:none">↗ Open in new tab</a>
+      </div>
+      <p class="sub" style="margin-top:6px">Connected tools & integrations.</p>
+      <iframe id="partTimeFrame" title="Part-Time Operations"
+        style="width:100%;height:calc(100vh - 180px);border:1px solid var(--line);border-radius:14px;margin-top:8px;background:#fff"></iframe>
+    </div>
+
+    <!-- ADMIN VIEW (admin only) -->
+    <div id="adminView" class="hidden">
+      <div class="table-head" style="margin-top:0">
+        <h2 style="margin:0">Admin · Team & access</h2>
+      </div>
+      <p class="sub" style="margin-top:6px">Control what each person can do, and see their login activity.</p>
+      <div id="adminUsers" style="margin-top:14px"></div>
+    </div>
+    <!-- EVENT TRACKER VIEW -->
+    <div id="trackerView" class="hidden">
+      <div class="table-head" style="margin-top:0">
+        <h2 style="margin:0">Event Tracker</h2>
+        <div style="display:flex;gap:10px;align-items:center">
+          <select id="trackerWeek" style="padding:8px 12px"></select>
+          <button class="btn" id="trackerAddBtn" style="padding:8px 14px">➕ Add event</button>
+        </div>
+      </div>
+      <p class="sub" id="trackerWeekNote" style="margin-top:6px"></p>
+      <div id="trackerWrap" class="tablewrap" style="margin-top:12px"></div>
+    </div>
+  </main>
+
+  <!-- MONTHLY EXTEND ALERT (day 25+) -->
+  <div id="extendAlert" class="modal-overlay hidden">
+    <div class="modal" style="max-width:480px;border:1px solid var(--err)">
+      <h3 style="color:var(--err)">🔴 Time to extend events</h3>
+      <p class="sub" style="margin:-4px 0 12px">It's the 25th or later — these events still have "Not-Yet" months and need extending:</p>
+      <div id="extendAlertList" style="max-height:280px;overflow:auto"></div>
+      <div class="modal-actions">
+        <button class="btn ghost" id="extendAlertClose">Close</button>
+        <button class="btn" id="extendAlertGo">Go to events</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- EXTEND ALERT ACCESS (admin only) -->
+  <div id="extendAccess" class="modal-overlay hidden">
+    <div class="modal" style="max-width:460px">
+      <h3>🔔 Who sees the monthly extend alert?</h3>
+      <p class="sub" style="margin:-4px 0 12px">You (admin) always see it. Pick who else should get the day-25 reminder.</p>
+      <div id="extendAccessList" style="display:flex;flex-direction:column;gap:8px;max-height:300px;overflow:auto"></div>
+      <div class="modal-actions">
+        <button class="btn ghost" onclick="document.getElementById('extendAccess').classList.add('hidden')">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD COLUMN (admin/editor) -->
+  <div id="addColModal" class="modal-overlay hidden">
+    <div class="modal" style="max-width:420px">
+      <h3>➕ Add column</h3>
+      <label class="sub">Column name</label>
+      <input id="addColName" placeholder="e.g. Notes 2" style="width:100%;margin:4px 0 12px" maxlength="40"/>
+      <label class="sub">Type</label>
+      <select id="addColType" style="width:100%;margin:4px 0 12px">
+        <option value="text">Text (type anything)</option>
+        <option value="list">Dropdown (choose from options)</option>
+      </select>
+      <div id="addColOptsWrap" class="hidden">
+        <label class="sub">Options (comma separated)</label>
+        <input id="addColOpts" placeholder="e.g. Yes, No, Maybe" style="width:100%;margin:4px 0 4px"/>
+      </div>
+      <div class="modal-actions">
+        <button class="btn ghost" onclick="document.getElementById('addColModal').classList.add('hidden')">Cancel</button>
+        <button class="btn" id="addColSave">Add</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FIRST LOGIN: ASK NAME -->
+  <div id="nameModal" class="modal-overlay hidden">
+    <div class="modal" style="max-width:400px">
+      <h3>👋 Welcome! What's your name?</h3>
+      <p class="sub" style="margin:-4px 0 12px">This is shown to your team instead of your email.</p>
+      <input id="nameInput" placeholder="e.g. Abdulhamed" style="width:100%;margin:4px 0 4px" maxlength="40"/>
+      <div class="modal-actions">
+        <button class="btn" id="nameSaveBtn" style="width:100%">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BRAND EDITOR (admin only) -->
+  <div id="brandEditor" class="modal-overlay hidden">
+    <div class="modal" style="max-width:420px">
+      <h3>✏️ Site name</h3>
+      <p class="sub" style="margin:-4px 0 12px">Shown top-left for everyone.</p>
+      <label class="sub">Name</label>
+      <input id="brandNameInput" placeholder="C&amp;C" style="width:100%;margin:4px 0 12px" maxlength="40"/>
+      <label class="sub">Tagline</label>
+      <input id="brandTagInput" placeholder="Bring your coffee and enjoy ☕" style="width:100%;margin:4px 0 4px" maxlength="80"/>
+      <div class="modal-actions">
+        <button class="btn ghost" onclick="document.getElementById('brandEditor').classList.add('hidden')">Cancel</button>
+        <button class="btn" id="brandSaveBtn">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- IMPORTANT NOTE EDITOR -->
+  <div id="noteEditor" class="modal-overlay hidden">
+    <div class="modal" style="max-width:460px">
+      <h3>🔔 Important note</h3>
+      <p class="sub" style="margin:-4px 0 12px">For <span id="noteEventName" style="color:var(--acc)"></span></p>
+      <textarea id="noteText" placeholder="e.g. Weekday prices are different from weekend" style="width:100%;min-height:120px;resize:vertical"></textarea>
+      <div class="modal-actions">
+        <button class="btn ghost" onclick="document.getElementById('noteEditor').classList.add('hidden')">Close</button>
+        <button class="btn" id="noteSaveBtn">Save note</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- KEYBOARD SHORTCUTS HELP -->
+  <button class="help-fab hidden" id="helpFab" title="Keyboard shortcuts (?)">⌨</button>
+  <div id="shortcutsModal" class="modal-overlay hidden">
+    <div class="modal" style="max-width:380px">
+      <h3>⌨️ Keyboard shortcuts</h3>
+      <div class="sc-list">
+        <div><span class="kbd">G</span> <span class="kbd">D</span> <span>Go to Dashboard</span></div>
+        <div><span class="kbd">G</span> <span class="kbd">T</span> <span>Go to Daily tasks</span></div>
+        <div><span class="kbd">G</span> <span class="kbd">P</span> <span>Go to People</span></div>
+        <div><span class="kbd">N</span> <span>New task</span></div>
+        <div><span class="kbd">Esc</span> <span>Close any popup</span></div>
+        <div><span class="kbd">?</span> <span>Show this help</span></div>
+      </div>
+      <div class="modal-actions"><button class="btn" id="scClose">Got it</button></div>
+    </div>
+  </div>
+
+  <!-- NEW TASK POPUP -->
+  <div id="taskModal" class="modal-overlay hidden">
+    <div class="modal">
+      <div class="modal-step" id="mStepSource">
+        <h3>Where did this task come from?</h3>
+        <div class="opt-grid">
+          <button class="opt" data-source="whatsapp">💬 WhatsApp</button>
+          <button class="opt" data-source="email">📧 Email</button>
+          <button class="opt" data-source="direct">🗣 Direct</button>
+        </div>
+      </div>
+      <div class="modal-step hidden" id="mStepPriority">
+        <h3>What's the priority?</h3>
+        <div class="opt-grid">
+          <button class="opt" data-priority="high">🔴 High</button>
+          <button class="opt" data-priority="medium">🟡 Medium</button>
+          <button class="opt" data-priority="low">🟢 Low</button>
+        </div>
+      </div>
+      <div class="modal-step hidden" id="mStepTitle">
+        <h3>What's the task?</h3>
+        <input id="taskTitle" placeholder="e.g. Change ticket price for the weekend" />
+        <label style="display:block;font-size:13px;color:var(--mut);margin:14px 0 6px">Event (from your Attractions sheet)</label>
+        <select id="taskEvent"></select>
+        <label style="display:block;font-size:13px;color:var(--mut);margin:14px 0 6px">Assigned to</label>
+        <select id="taskAssignee"></select>
+        <div id="noPeopleNote" class="notif warn hidden" style="margin-top:10px">
+          ⚠️ No people yet. Add team members in the People tab first, then pick them here.
+        </div>
+        <div id="noEventsNote" class="notif warn hidden" style="margin-top:10px">
+          ⚠️ This event isn't in your Attractions sheet yet. Add it to the sheet first, then it'll appear here.
+        </div>
+        <div class="modal-actions">
+          <button class="btn ghost" id="taskCancel">Cancel</button>
+          <button class="btn" id="taskSave">Add task</button>
+        </div>
+      </div>
+      <div id="taskModalMsg" class="msg"></div>
+    </div>
+  </div>
+
+  <section class="assist hidden" id="assistPanel">
+    <div class="assist-head">🤖 Assistant <span id="assistClose" style="margin-left:auto;cursor:pointer;font-weight:400">✕</span></div>
+    <div class="quick">
+      <button class="chip" data-q="Summarize this data in 3 bullet points">Summarize</button>
+      <button class="chip" data-q="Find any anomalies or outliers">Find anomalies</button>
+      <button class="chip" data-q="Draw the most useful chart for this data">Draw a chart</button>
+      <button class="chip" data-q="What are the top trends here?">Top trends</button>
+    </div>
+    <div class="chat" id="chat"><div class="empty">Ask me anything about your data.</div></div>
+    <div class="composer">
+      <textarea id="ask" placeholder="Ask the assistant…"></textarea>
+      <button class="btn" id="askBtn">Send</button>
+    </div>
+  </section>
+</div>
+
+<script>
+// When developing locally the site is served on :5173 and the API is on :4000.
+// When deployed, the backend serves this page too, so the API is same-origin.
+const API = (location.port === "5173" || location.port === "49303")
+  ? "http://localhost:4000"
+  : "";
+let token = localStorage.getItem("token");
+let emailVal = "", activeDataset = null, chatHistory = [], dashCharts = [];
+let curRows = [], curColumns = [], statusCol = null, labelCols = [], noteCol = null, nameColTbl = null, colOpts = {};
+
+const $ = id => document.getElementById(id);
+const setMsg = (id,t,ok)=>{const e=$(id);e.textContent=t||"";e.className="msg"+(t?(ok?" ok":" err"):"");};
+function show(v){$("loginView").classList.toggle("hidden",v!=="login");$("appView").classList.toggle("hidden",v!=="app");}
+
+async function api(path,opts={}){
+  const headers={...(opts.headers||{})};
+  if(!opts.raw) headers["Content-Type"]="application/json";
+  if(token) headers.Authorization="Bearer "+token;
+  const res=await fetch(API+path,{...opts,headers});
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok) throw new Error(data.error||"Request failed");
+  return data;
+}
+
+// AUTH
+$("sendBtn").onclick=async()=>{
+  emailVal=$("email").value.trim().toLowerCase(); setMsg("loginMsg",""); $("sendBtn").disabled=true;
+  try{const r=await api("/api/auth/request-otp",{method:"POST",body:JSON.stringify({email:emailVal})});
+    $("emailLabel").textContent=emailVal;$("stepEmail").classList.add("hidden");$("stepOtp").classList.remove("hidden");
+    setMsg("loginMsg",r.devMode?"Dev mode: code is in the backend console.":"Code sent to your inbox.",true);
+  }catch(e){setMsg("loginMsg",e.message);} $("sendBtn").disabled=false;
+};
+$("verifyBtn").onclick=async()=>{
+  setMsg("loginMsg","");$("verifyBtn").disabled=true;
+  try{const r=await api("/api/auth/verify-otp",{method:"POST",body:JSON.stringify({email:emailVal,code:$("code").value.trim()})});
+    token=r.token;localStorage.setItem("token",token);enterApp(r.email);
+  }catch(e){setMsg("loginMsg",e.message);} $("verifyBtn").disabled=false;
+};
+$("backBtn").onclick=()=>{$("stepOtp").classList.add("hidden");$("stepEmail").classList.remove("hidden");setMsg("loginMsg","");};
+$("logoutBtn").onclick=()=>{localStorage.removeItem("token");token=null;show("login");};
+
+// APP
+let ME = { email:"", admin:false, name:"", perms:{ edit:true, del:false, addPeople:false, viewOthers:[] } };
+async function enterApp(email){
+  show("app");$("helpFab").classList.remove("hidden");
+  try{ ME = await api("/api/me"); }catch{ ME={ email, admin:false, name:email, perms:{edit:true,del:false,addPeople:false,assignTo:[]} }; }
+  $("who").textContent = ME.name || ME.email;
+  if(!ME.admin){ $("who").style.cursor="pointer"; $("who").title="Click to change your name"; $("who").onclick=()=>{ $("nameInput").value=ME.name||""; $("nameModal").classList.remove("hidden"); setTimeout(()=>$("nameInput").focus(),100); }; }
+  applyPermsUI();
+  await loadNames();
+  await loadDatasets();await loadTasks();await loadPeople();
+  if(ME.admin) $("navAdmin").classList.remove("hidden");
+  loadBrand();
+  if(ME.admin) $("brandEdit").classList.remove("hidden");
+  // first login → ask for name
+  if(ME.needsName){ $("nameInput").value=""; $("nameModal").classList.remove("hidden"); setTimeout(()=>$("nameInput").focus(),100); }
+}
+// email -> display name map (so we show names, not emails, everywhere)
+let NAMES={};
+async function loadNames(){ try{ NAMES=await api("/api/names"); }catch{ NAMES={}; } }
+function nameOf(email){ const e=String(email||"").trim().toLowerCase(); return NAMES[e]||e.split("@")[0]||e; }
+$("nameSaveBtn") && ($("nameSaveBtn").onclick=async()=>{
+  const name=$("nameInput").value.trim();
+  if(!name){ $("nameInput").focus(); return; }
+  try{
+    await api("/api/me/name",{method:"PUT",body:JSON.stringify({name})});
+    ME.name=name; ME.needsName=false;
+    $("who").textContent=name;
+    await loadNames();
+    $("nameModal").classList.add("hidden");
+  }catch(e){ alert(e.message); }
+});
+// ---- Site brand (name + tagline) ----
+async function loadBrand(){
+  try{
+    const b=await api("/api/brand");
+    if(b&&b.name) $("brandName").textContent="☕ "+b.name;
+    $("brandTag").textContent=b&&b.tagline!==undefined?b.tagline:"";
+    if(b&&b.name) document.title=b.name;
+  }catch{}
+}
+$("brandEdit") && ($("brandEdit").onclick=async()=>{
+  let b={name:"C&C",tagline:""};
+  try{ b=await api("/api/brand"); }catch{}
+  $("brandNameInput").value=b.name||"";
+  $("brandTagInput").value=b.tagline||"";
+  $("brandEditor").classList.remove("hidden");
+});
+$("brandSaveBtn") && ($("brandSaveBtn").onclick=async()=>{
+  const name=$("brandNameInput").value.trim();
+  const tagline=$("brandTagInput").value.trim();
+  try{
+    const b=await api("/api/brand",{method:"PUT",body:JSON.stringify({name,tagline})});
+    $("brandName").textContent="☕ "+(b.name||"C&C");
+    $("brandTag").textContent=b.tagline||"";
+    if(b.name) document.title=b.name;
+    $("brandEditor").classList.add("hidden");
+  }catch(e){ alert(e.message); }
+});
+// Show/hide controls based on the current user's permissions
+function applyPermsUI(){
+  const p = ME.perms || {};
+  document.body.classList.toggle("no-edit", !p.edit);
+  document.body.classList.toggle("no-del", !(p.del===true));
+  document.body.classList.toggle("is-admin", !!ME.admin);
+}
+
+// ---- View switching (Dashboard / Tasks / People) ----
+let curView="dash";
+function setView(v){
+  curView=v;
+  $("navDash").classList.toggle("active",v==="dash");
+  $("navTasks").classList.toggle("active",v==="tasks");
+  $("navPeople").classList.toggle("active",v==="people");
+  $("navPartTime").classList.toggle("active",v==="api");
+  const onTasks=v==="tasks", onPeople=v==="people", onApi=v==="api";
+  $("tasksView").classList.toggle("hidden",!onTasks);
+  $("peopleView").classList.toggle("hidden",!onPeople);
+  $("partTimeView").classList.toggle("hidden",!onApi);
+  const onAdmin=v==="admin", onTracker=v==="tracker";
+  $("adminView").classList.toggle("hidden",!onAdmin);
+  $("navAdmin").classList.toggle("active",onAdmin);
+  $("trackerView").classList.toggle("hidden",!onTracker);
+  $("navTracker").classList.toggle("active",onTracker);
+  // lazy-load the embedded app the first time API is opened
+  if(onApi){ const f=$("partTimeFrame"); if(f && !f.src) f.src="parttime.html"; }
+  // dashboard pieces show only in dash view
+  const off = onTasks || onPeople || onApi || onAdmin || onTracker;
+  $("dashboard").classList.toggle("hidden",off || !activeDataset);
+  $("mainEmpty").classList.toggle("hidden",off || !!activeDataset);
+}
+$("navDash").onclick=()=>setView("dash");
+$("navTasks").onclick=()=>{setView("tasks");renderTasks();};
+$("navPeople").onclick=()=>{setView("people");renderPeople();};
+$("navPartTime").onclick=()=>setView("api");
+$("navAdmin").onclick=()=>{setView("admin");renderAdmin();};
+$("navTracker").onclick=()=>{setView("tracker");openTracker();};
+$("assistOpen").onclick=()=>$("assistPanel").classList.remove("hidden");
+$("assistClose").onclick=()=>$("assistPanel").classList.add("hidden");
+
+// ---- Event Tracker ----
+let trackerMeta={steps:[],currentWeek:"",weeks:[]}, trackerWeek="", trackerRows=[];
+async function openTracker(){
+  try{ trackerMeta=await api("/api/tracker/meta"); }catch(e){ return; }
+  // build week dropdown (current week always first/available)
+  const weeks=[...new Set([trackerMeta.currentWeek,...(trackerMeta.weeks||[])])];
+  trackerWeek=trackerWeek&&weeks.includes(trackerWeek)?trackerWeek:trackerMeta.currentWeek;
+  const wsel=$("trackerWeek");
+  wsel.innerHTML=weeks.map(w=>`<option ${w===trackerWeek?"selected":""}>${w}${w===trackerMeta.currentWeek?" (current)":""}</option>`).join("");
+  wsel.onchange=()=>{ trackerWeek=wsel.value.replace(" (current)",""); loadTracker(); };
+  await loadTracker();
+}
+async function loadTracker(){
+  try{ trackerRows=await api("/api/tracker/"+encodeURIComponent(trackerWeek)); }catch{ trackerRows=[]; }
+  const isCurrent = trackerWeek===trackerMeta.currentWeek;
+  const canEdit = ME.perms&&ME.perms.edit && (isCurrent || ME.admin);
+  $("trackerAddBtn").style.display = canEdit ? "" : "none";
+  $("trackerWeekNote").textContent = isCurrent
+    ? "This week — fill it in as you go. A new sheet starts automatically every Sunday."
+    : (ME.admin ? "Archived week — you can still edit it as admin." : "Archived week — view only.");
+  renderTracker(canEdit);
+}
+function renderTracker(canEdit){
+  const wrap=$("trackerWrap");
+  const steps=trackerMeta.steps||[];
+  if(!trackerRows.length){ wrap.innerHTML='<div class="empty" style="padding:24px">No events yet this week.'+(canEdit?' Click "Add event" to start.':'')+'</div>'; return; }
+  let h='<table class="tracker"><thead><tr><th>Event Name</th><th>City</th><th>TM</th>';
+  steps.forEach(s=>h+=`<th class="vstep"><span>${s}</span></th>`);
+  h+='<th>%</th><th>Progress</th><th>Membership</th><th>Live</th>'+(canEdit?'<th></th>':'')+'</tr></thead><tbody>';
+  trackerRows.forEach(r=>{
+    const done=r.steps.filter(Boolean).length, pct=Math.round(done/steps.length*100);
+    const bars="█".repeat(Math.round(pct/100*20));
+    h+=`<tr data-id="${r.id}">
+      <td>${canEdit?`<input data-f="event_name" value="${escapeHtml(r.event_name)}"/>`:escapeHtml(r.event_name)}</td>
+      <td>${canEdit?`<input data-f="city" value="${escapeHtml(r.city)}" style="width:90px"/>`:escapeHtml(r.city)}</td>
+      <td><span class="pill-person">${escapeHtml(r.tm_name||r.tm_email||"—")}</span></td>`;
+    steps.forEach((s,i)=>{
+      h+=`<td class="cbcell"><input type="checkbox" data-step="${i}" ${r.steps[i]?"checked":""} ${canEdit?"":"disabled"}/></td>`;
+    });
+    h+=`<td class="pct">${pct}%</td>
+      <td class="progress"><span style="color:var(--acc)">${bars}</span></td>
+      <td class="cbcell"><input type="checkbox" data-flag="membership" ${r.membership?"checked":""} ${canEdit?"":"disabled"}/></td>
+      <td class="cbcell"><input type="checkbox" data-flag="live" ${r.live?"checked":""} ${canEdit?"":"disabled"}/></td>`;
+    if(canEdit) h+=`<td class="delcell" data-del="${r.id}" title="Delete">🗑</td>`;
+    h+=`</tr>`;
+  });
+  h+='</tbody></table>';
+  wrap.innerHTML=h;
+  if(!canEdit) return;
+  // wire edits
+  wrap.querySelectorAll("tr[data-id]").forEach(tr=>{
+    const id=tr.dataset.id;
+    const save=async(patch)=>{ try{ const u=await api(`/api/tracker/${encodeURIComponent(trackerWeek)}/rows/${id}`,{method:"PUT",body:JSON.stringify(patch)}); const idx=trackerRows.findIndex(x=>String(x.id)===String(id)); if(idx>=0){trackerRows[idx]=u;} renderTracker(true);}catch(e){alert(e.message);} };
+    tr.querySelectorAll("input[data-step]").forEach(cb=>cb.onchange=()=>{
+      const r=trackerRows.find(x=>String(x.id)===String(id));
+      const steps=r.steps.slice(); steps[+cb.dataset.step]=cb.checked; save({steps});
+    });
+    tr.querySelectorAll("input[data-flag]").forEach(cb=>cb.onchange=()=>save({[cb.dataset.flag]:cb.checked}));
+    tr.querySelectorAll("input[data-f]").forEach(inp=>inp.onchange=()=>save({[inp.dataset.f]:inp.value}));
+    const del=tr.querySelector("[data-del]");
+    if(del) del.onclick=async()=>{ try{ await api(`/api/tracker/${encodeURIComponent(trackerWeek)}/rows/${id}`,{method:"DELETE"}); trackerRows=trackerRows.filter(x=>String(x.id)!==String(id)); renderTracker(true);}catch(e){alert(e.message);} };
+  });
+}
+$("trackerAddBtn").onclick=async()=>{
+  try{
+    const row=await api(`/api/tracker/${encodeURIComponent(trackerWeek)}/rows`,{method:"POST",body:JSON.stringify({event_name:"New event",city:"",tm_name:(ME&&ME.name)||ME.email})});
+    trackerRows.push(row); renderTracker(true);
+  }catch(e){ alert(e.message); }
+};
+
+// ---- Admin: team & access (admin only) ----
+const PERM_LABELS=[["edit","Can edit / add"],["del","Can delete"]];
+async function renderAdmin(){
+  const box=$("adminUsers"); if(!box) return;
+  box.innerHTML='<div class="empty">Loading…</div>';
+  let list=[];
+  try{ list=await api("/api/admin/users"); }catch(e){ box.innerHTML='<div class="notif late">'+e.message+'</div>'; return; }
+  if(!list.length){ box.innerHTML='<div class="empty">No users yet.</div>'; return; }
+  const allEmails=list.map(u=>u.email);
+  box.innerHTML="";
+  list.forEach(u=>{
+    const admin = u.email===(ME.email||"").toLowerCase() && ME.admin || u.email===ME.email && ME.admin;
+    const isAdminRow = (ME.admin && u.email===ME.email);
+    const last = u.last_login ? new Date(u.last_login).toLocaleString() : "never";
+    const d=document.createElement("div"); d.className="task";
+    const assignedTo = (u.perms&&Array.isArray(u.perms.assignTo))?u.perms.assignTo:[];
+    const toggles = isAdminRow ? '<span class="pill-person">Admin — full access</span>'
+      : PERM_LABELS.map(([k,label])=>`<label class="perm"><input type="checkbox" data-email="${escapeHtml(u.email)}" data-perm="${k}" ${u.perms&&u.perms[k]?"checked":""}/> ${label}</label>`).join("");
+    // teammates this user may create tasks for (everyone except themselves)
+    const assignChips = isAdminRow ? "" :
+      `<div style="margin-top:10px"><div class="td-k" style="margin-bottom:6px">Can create & see tasks for:</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">`+
+        allEmails.filter(e=>e!==u.email).map(e=>`<label class="perm"><input type="checkbox" data-assign-owner="${escapeHtml(u.email)}" data-assign-target="${escapeHtml(e)}" ${assignedTo.includes(e)?"checked":""}/> ${escapeHtml(e)}</label>`).join("")+
+        `</div></div>`;
+    d.innerHTML=`
+      <div class="task-row" style="cursor:default">
+        <div class="task-body">
+          <div class="task-title">👤 ${escapeHtml(u.name||nameOf(u.email))}</div><div class="task-meta" style="font-size:11px">${escapeHtml(u.email)}</div>
+          <div class="task-meta"><span>last login: ${last}</span><span>· ${u.loginCount} logins</span></div>
+          <div class="perms-row" style="margin-top:8px;display:flex;gap:16px;flex-wrap:wrap">${toggles}</div>
+          ${assignChips}
+        </div>
+        <button class="btn ghost" data-logins="${escapeHtml(u.email)}" style="padding:6px 12px">Activity</button>
+      </div>
+      <div class="task-details hidden" data-loginbox="${escapeHtml(u.email)}" style="display:block"></div>`;
+    box.appendChild(d);
+  });
+  // permission toggles
+  box.querySelectorAll('input[data-perm]').forEach(cb=>cb.onchange=async()=>{
+    const email=cb.dataset.email, perm=cb.dataset.perm;
+    try{ await api("/api/admin/users/"+encodeURIComponent(email)+"/perms",{method:"PUT",body:JSON.stringify({[perm]:cb.checked})}); }
+    catch(e){ cb.checked=!cb.checked; alert(e.message); }
+  });
+  // assign-to teammate toggles
+  box.querySelectorAll('input[data-assign-owner]').forEach(cb=>cb.onchange=async()=>{
+    const owner=cb.dataset.assignOwner;
+    // gather all checked targets for this owner
+    const targets=[...box.querySelectorAll('input[data-assign-owner="'+CSS.escape(owner)+'"]:checked')].map(x=>x.dataset.assignTarget);
+    try{ await api("/api/admin/users/"+encodeURIComponent(owner)+"/perms",{method:"PUT",body:JSON.stringify({assignTo:targets})}); }
+    catch(e){ cb.checked=!cb.checked; alert(e.message); }
+  });
+  // login history + activity expanders
+  const ACT_LABEL={add_task:"➕ Added task",edit_task:"✏️ Edited task",complete_task:"✅ Completed task",reopen_task:"↩️ Reopened task",delete_task:"🗑 Deleted task",add_person:"👤 Added person",delete_person:"🗑 Removed person",upload_sheet:"📄 Uploaded sheet",save_sheet:"💾 Saved sheet",delete_sheet:"🗑 Deleted sheet"};
+  box.querySelectorAll('[data-logins]').forEach(btn=>btn.onclick=async()=>{
+    const email=btn.dataset.logins;
+    const boxEl=box.querySelector('[data-loginbox="'+CSS.escape(email)+'"]');
+    if(!boxEl.classList.contains("hidden")){ boxEl.classList.add("hidden"); return; }
+    boxEl.classList.remove("hidden"); boxEl.textContent="Loading…";
+    try{
+      const acts=await api("/api/admin/activity?email="+encodeURIComponent(email));
+      if(!acts.length){ boxEl.innerHTML='<div style="color:var(--mut)">No activity recorded yet.</div>'; return; }
+      boxEl.innerHTML = acts.slice(0,25).map(a=>{
+        const label=ACT_LABEL[a.action]||a.action;
+        const when=new Date(a.at).toLocaleString();
+        return `<div style="padding:3px 0">${label}${a.detail?' <span style="color:var(--acc)">'+escapeHtml(a.detail)+'</span>':''} <span style="color:var(--mut)">· ${when}</span></div>`;
+      }).join("");
+    }catch(e){ boxEl.textContent=e.message; }
+  });
+}
+
+// ---- People ----
+let allPeople=[];
+async function loadPeople(){
+  try{ allPeople=await api("/api/people"); }catch{ allPeople=[]; }
+  if(curView==="people") renderPeople();
+}
+function renderPeople(){
+  const box=$("peopleList"); if(!box) return;
+  if(!allPeople.length){ box.innerHTML='<div class="empty">No teammates you can assign to yet.</div>'; return; }
+  box.innerHTML="";
+  allPeople.forEach(email=>{
+    const open=allTasks.filter(t=>(t.assignee_email||"").trim()===email && !t.done).length;
+    const total=allTasks.filter(t=>(t.assignee_email||"").trim()===email).length;
+    const meTag = email===(ME&&ME.email||"").toLowerCase() ? " (me)" : "";
+    const d=document.createElement("div"); d.className="task";
+    d.innerHTML=`
+      <div class="task-row" style="cursor:default">
+        <div class="task-body">
+          <div class="task-title">👤 ${escapeHtml(nameOf(email))}${meTag}</div><div class="task-meta" style="font-size:11px">${escapeHtml(email)}</div>
+          <div class="task-meta"><span>${total} task(s) · ${open} open</span></div>
+        </div>
+        <button class="btn ghost" data-view="${escapeHtml(email)}" style="padding:6px 12px">View tasks</button>
+      </div>`;
+    box.appendChild(d);
+  });
+  box.querySelectorAll("[data-view]").forEach(el=>el.onclick=()=>{
+    taskPersonFilter=el.dataset.view; setView("tasks");
+    const pf=$("taskPersonFilter"); if(pf) pf.value=taskPersonFilter;
+    renderTasks();
+  });
+}
+
+// ---- Tasks state ----
+let allTasks=[], taskStatusFilter="all", taskEventFilter="all", taskPersonFilter="all", sheetEvents=[], hasDatasets=false;
+
+async function loadTasks(){
+  try{ allTasks=await api("/api/tasks"); }catch{ allTasks=[]; }
+  await loadSheetEvents();
+  fillEventControls();
+  if(curView==="tasks") renderTasks();
+}
+
+// Pull the official event names from the uploaded Attractions sheet(s)
+async function loadSheetEvents(){
+  try{ const r=await api("/api/event-names"); sheetEvents=r.events||[]; hasDatasets=!!r.hasDatasets; }
+  catch{ sheetEvents=[]; hasDatasets=false; }
+}
+
+const SRC_LABEL={whatsapp:"💬 WhatsApp",email:"📧 Email",direct:"🗣 Direct"};
+const PRI_LABEL={high:"High",medium:"Medium",low:"Low"};
+const fmt=(ts)=> ts? new Date(ts).toLocaleString() : "";
+function humanDur(a,b){ const ms=b-a; if(ms<0) return ""; const m=Math.round(ms/60000); if(m<60) return m+" min"; const h=Math.floor(m/60), mm=m%60; if(h<24) return h+"h"+(mm?" "+mm+"m":""); const days=Math.floor(h/24); return days+"d "+(h%24)+"h"; }
+
+// Fill the event dropdowns. Filter dropdown uses events seen in tasks;
+// the popup dropdown uses the official sheet events (the source of truth).
+function fillEventControls(){
+  const taskEvents=[...new Set(allTasks.map(t=>(t.event||"").trim()).filter(Boolean))];
+  const filterEvents=[...new Set([...sheetEvents,...taskEvents])].sort((a,b)=>a.localeCompare(b));
+  const sel=$("taskEventFilter");
+  if(sel){
+    const cur=sel.value;
+    sel.innerHTML='<option value="all">All events</option>'+filterEvents.map(e=>`<option>${escapeHtml(e)}</option>`).join("");
+    sel.value=filterEvents.includes(cur)||cur==="all"?cur:"all";
+  }
+  // popup select: only sheet events
+  const psel=$("taskEvent");
+  if(psel){
+    if(sheetEvents.length){
+      psel.innerHTML='<option value="">— choose an event —</option>'+sheetEvents.map(e=>`<option>${escapeHtml(e)}</option>`).join("");
+      psel.disabled=false;
+    } else {
+      psel.innerHTML='<option value="">No events in sheet yet</option>';
+      psel.disabled=true;
+    }
+  }
+  // people: filter dropdown (from people + task assignees) + popup select (People only)
+  const taskPeople=[...new Set(allTasks.map(t=>(t.assignee_email||"").trim()).filter(Boolean))];
+  const people=[...new Set([...(allPeople||[]),...taskPeople].filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  const pf=$("taskPersonFilter");
+  if(pf){
+    const cur=pf.value;
+    pf.innerHTML='<option value="all">All people</option>'+people.map(p=>`<option value="${escapeHtml(p)}">${escapeHtml(nameOf(p))}</option>`).join("");
+    pf.value=people.includes(cur)||cur==="all"?cur:"all";
+    taskPersonFilter=pf.value; // keep the filter variable in sync with what's shown
+  }
+  // popup assignee: users this person may assign to (self + granted colleagues)
+  const asel=$("taskAssignee");
+  if(asel){
+    const opts=(allPeople||[]).slice().sort((a,b)=>a.localeCompare(b));
+    if(opts.length){
+      asel.innerHTML=opts.map(p=>`<option value="${escapeHtml(p)}" ${p===(ME&&ME.email||"").toLowerCase()?"selected":""}>${escapeHtml(nameOf(p))}${p===(ME&&ME.email||"").toLowerCase()?" (me)":""}</option>`).join("");
+      asel.disabled=false;
+    } else {
+      asel.innerHTML=`<option value="${escapeHtml((ME&&ME.email)||"")}">${escapeHtml((ME&&ME.email)||"me")} (me)</option>`;
+      asel.disabled=false;
+    }
+  }
+}
+
+function renderTaskStats(){
+  const box=$("taskStats"); if(!box) return;
+  const now=Date.now(), weekAgo=now-7*86400000;
+  const total=allTasks.length;
+  const open=allTasks.filter(t=>!t.done).length;
+  const done=allTasks.filter(t=>t.done).length;
+  const thisWeek=allTasks.filter(t=>t.created_at>=weekAgo).length;
+  const eventsThisWeek=new Set(allTasks.filter(t=>t.created_at>=weekAgo).map(t=>(t.event||"").trim()).filter(Boolean)).size;
+  // source breakdown with percentages
+  const srcCount={whatsapp:0,email:0,direct:0};
+  allTasks.forEach(t=>{ if(srcCount[t.source]!==undefined) srcCount[t.source]++; });
+  const pct=(n)=> total? Math.round(n/total*100):0;
+  const cards=[
+    {k:"Total tasks",v:total},
+    {k:"Open",v:open},
+    {k:"Done",v:done},
+    {k:"Added this week",v:thisWeek},
+    {k:"Events worked on (week)",v:eventsThisWeek},
+    {k:"💬 WhatsApp",v:srcCount.whatsapp,sub:pct(srcCount.whatsapp)+"%"},
+    {k:"📧 Email",v:srcCount.email,sub:pct(srcCount.email)+"%"},
+    {k:"🗣 Direct",v:srcCount.direct,sub:pct(srcCount.direct)+"%"},
+  ];
+  box.innerHTML="";
+  cards.forEach(c=>{const d=document.createElement("div");d.className="stat";d.innerHTML=`<div class="k">${c.k}</div><div class="v">${c.v}</div>`+(c.sub?`<div class="k" style="color:var(--acc);margin-top:2px">${c.sub} of all</div>`:"");box.appendChild(d);});
+}
+
+function renderTaskNotifs(){
+  const box=$("taskNotifs"); if(!box) return;
+  const FOUR_H=4*3600000, now=Date.now();
+  const overdue=allTasks.filter(t=>!t.done && (now-t.created_at)>=FOUR_H);
+  box.innerHTML="";
+  if(!overdue.length) return;
+  // group overdue by person for a useful summary
+  const byPerson={};
+  overdue.forEach(t=>{ const p=(t.assignee_email||"Unassigned").trim()||"Unassigned"; byPerson[p]=(byPerson[p]||0)+1; });
+  const head=document.createElement("div");
+  head.className="notif late";
+  head.textContent=`⏰ ${overdue.length} open task(s) pending for 4+ hours — needs attention`;
+  box.appendChild(head);
+  Object.entries(byPerson).sort((a,b)=>b[1]-a[1]).forEach(([p,n])=>{
+    const d=document.createElement("div"); d.className="notif late"; d.style.opacity=".85";
+    d.textContent=`• ${p==="Unassigned"?"Unassigned":nameOf(p)}: ${n} overdue`;
+    box.appendChild(d);
+  });
+}
+
+function renderTasks(){
+  renderTaskStats();
+  renderTaskNotifs();
+  const list=$("taskList"); list.innerHTML="";
+  let items=allTasks.slice();
+  // status/priority filter
+  const f=taskStatusFilter;
+  if(["high","medium","low"].includes(f)) items=items.filter(t=>t.priority===f);
+  else if(f==="open") items=items.filter(t=>!t.done);
+  else if(f==="done") items=items.filter(t=>t.done);
+  // event filter
+  if(taskEventFilter!=="all") items=items.filter(t=>(t.event||"").trim()===taskEventFilter);
+  // person filter
+  if(taskPersonFilter!=="all") items=items.filter(t=>(t.assignee_email||"").trim()===taskPersonFilter);
+  if(!items.length){ list.innerHTML='<div class="empty">No tasks here yet.</div>'; return; }
+  const prORD={high:0,medium:1,low:2};
+  items.sort((a,b)=> (a.done-b.done) || (prORD[a.priority]-prORD[b.priority]) || (b.created_at-a.created_at));
+  items.forEach(t=>{
+    const d=document.createElement("div");
+    d.className="task"+(t.done?" done":"");
+    d.dataset.id=t.id;
+    const doneInfo = t.done && t.done_at ? ` · ✓ done ${fmt(t.done_at)}` : "";
+    const durInfo = t.done && t.done_at ? ` · ⏱ ${humanDur(t.created_at,t.done_at)}` : "";
+    d.innerHTML=`
+      <div class="task-row">
+        <div class="task-check ${t.done?'on':''}" data-toggle="${t.id}">${t.done?'✓':''}</div>
+        <div class="task-body">
+          ${t.event?`<div class="task-event">📍 ${escapeHtml(t.event)}</div>`:""}
+          <div class="task-title">${escapeHtml(t.title)}</div>
+          <div class="task-meta">
+            <span class="pill-pri ${t.priority}">${PRI_LABEL[t.priority]}</span>
+            <span class="pill-src">${SRC_LABEL[t.source]||t.source}</span>
+            ${t.assignee_email?`<span class="pill-person">👤 ${escapeHtml(nameOf(t.assignee_email))}</span>`:""}
+            <span>added ${fmt(t.created_at)}${doneInfo}${durInfo}</span>
+          </div>
+        </div>
+        <div class="task-del" data-del="${t.id}" title="Delete">🗑</div>
+      </div>
+      <div class="task-details hidden">
+        <div><span class="td-k">Event</span> ${t.event?escapeHtml(t.event):"—"}</div>
+        <div><span class="td-k">Assigned to</span> ${t.assignee_email?escapeHtml(nameOf(t.assignee_email)):"— (no one)"}</div>
+        <div><span class="td-k">Source</span> ${SRC_LABEL[t.source]||t.source}</div>
+        <div><span class="td-k">Priority</span> ${PRI_LABEL[t.priority]}</div>
+        <div><span class="td-k">Added</span> ${fmt(t.created_at)}</div>
+        <div><span class="td-k">Completed</span> ${t.done&&t.done_at?fmt(t.done_at)+" (took "+humanDur(t.created_at,t.done_at)+")":"not yet"}</div>
+      </div>`;
+    list.appendChild(d);
+  });
+  // click the row (not the checkbox/delete) to expand details
+  list.querySelectorAll(".task").forEach(card=>{
+    card.querySelector(".task-row").addEventListener("click",(e)=>{
+      if(e.target.closest("[data-toggle]")||e.target.closest("[data-del]")) return;
+      card.querySelector(".task-details").classList.toggle("hidden");
+    });
+  });
+  list.querySelectorAll("[data-toggle]").forEach(el=>el.onclick=async()=>{
+    const t=allTasks.find(x=>String(x.id)===el.dataset.toggle);
+    try{ const u=await api("/api/tasks/"+t.id,{method:"PUT",body:JSON.stringify({done:!t.done})}); Object.assign(t,u); renderTasks(); }catch(e){}
+  });
+  list.querySelectorAll("[data-del]").forEach(el=>el.onclick=async()=>{
+    try{ await api("/api/tasks/"+el.dataset.del,{method:"DELETE"}); allTasks=allTasks.filter(x=>String(x.id)!==el.dataset.del); fillEventControls(); renderTasks(); }catch(e){}
+  });
+}
+function escapeHtml(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+
+// filter dropdowns
+$("taskStatusFilter").onchange=(e)=>{ taskStatusFilter=e.target.value; renderTasks(); };
+$("taskEventFilter").onchange=(e)=>{ taskEventFilter=e.target.value; renderTasks(); };
+$("taskPersonFilter").onchange=(e)=>{ taskPersonFilter=e.target.value; renderTasks(); };
+
+// ---- New task popup (steps: source -> priority -> title+event) ----
+let draftTask={};
+async function openTaskModal(){
+  draftTask={};
+  await loadSheetEvents();
+  await loadPeople();
+  fillEventControls();
+  $("mStepSource").classList.remove("hidden");
+  $("mStepPriority").classList.add("hidden");
+  $("mStepTitle").classList.add("hidden");
+  $("taskTitle").value=""; if($("taskEvent")) $("taskEvent").value=""; if($("taskAssignee")) $("taskAssignee").value=""; setMsg("taskModalMsg","");
+  $("noEventsNote").classList.toggle("hidden", sheetEvents.length>0);
+  $("noPeopleNote").classList.add("hidden");
+  $("taskModal").classList.remove("hidden");
+}
+function closeTaskModal(){ $("taskModal").classList.add("hidden"); }
+$("newTaskBtn").onclick=openTaskModal;
+$("taskCancel").onclick=closeTaskModal;
+$("taskModal").onclick=(e)=>{ if(e.target===$("taskModal")) closeTaskModal(); };
+
+$("mStepSource").querySelectorAll(".opt").forEach(b=>b.onclick=()=>{
+  draftTask.source=b.dataset.source;
+  $("mStepSource").classList.add("hidden");
+  $("mStepPriority").classList.remove("hidden");
+});
+$("mStepPriority").querySelectorAll(".opt").forEach(b=>b.onclick=()=>{
+  draftTask.priority=b.dataset.priority;
+  $("mStepPriority").classList.add("hidden");
+  $("mStepTitle").classList.remove("hidden");
+  setTimeout(()=>$("taskTitle").focus(),50);
+});
+$("taskSave").onclick=async()=>{
+  const title=$("taskTitle").value.trim();
+  const event=$("taskEvent").value.trim();
+  const assignee_email=$("taskAssignee").value.trim();
+  if(!title){ setMsg("taskModalMsg","Please write the task.",false); return; }
+  if(!sheetEvents.length){ setMsg("taskModalMsg","Upload your Attractions sheet first so events appear here.",false); return; }
+  if(!event){ setMsg("taskModalMsg","Please choose an event from the list.",false); return; }
+  try{
+    const t=await api("/api/tasks",{method:"POST",body:JSON.stringify({title,event,assignee_email,source:draftTask.source,priority:draftTask.priority})});
+    allTasks.unshift(t); closeTaskModal();
+    taskStatusFilter="all"; taskEventFilter="all"; taskPersonFilter="all";
+    if($("taskStatusFilter")) $("taskStatusFilter").value="all";
+    setView("tasks"); fillEventControls(); renderTasks();
+  }catch(e){ setMsg("taskModalMsg",e.message,false); }
+};
+$("taskEvent").addEventListener("keydown",e=>{ if(e.key==="Enter") $("taskSave").click(); });
+
+async function loadDatasets(){
+  const list=await api("/api/datasets");
+  $("dsList").innerHTML = list.length? "" : '<div style="font-size:12px;color:var(--mut)">None yet</div>';
+  list.forEach(d=>{
+    const el=document.createElement("div");
+    el.className="ds-item"+(activeDataset===d.id?" active":"");
+    el.textContent=d.name; el.onclick=()=>openDataset(d.id);
+    $("dsList").appendChild(el);
+  });
+}
+
+// UPLOAD
+$("drop").onclick=()=>$("fileInput").click();
+$("fileInput").onchange=async(e)=>{
+  const f=e.target.files[0]; if(!f) return;
+  setMsg("uploadMsg","Parsing "+f.name+"…",true);
+  const fd=new FormData(); fd.append("file",f);
+  try{
+    const r=await api("/api/upload",{method:"POST",raw:true,body:fd});
+    setMsg("uploadMsg","Done ✓",true);
+    activeDataset=r.datasetId; await loadDatasets(); renderDashboard(r);
+  }catch(err){setMsg("uploadMsg",err.message);}
+  $("fileInput").value="";
+};
+
+async function openDataset(id){
+  const r=await api("/api/datasets/"+id);
+  activeDataset=id; await loadDatasets(); renderDashboard(r); chatHistory=[];
+  $("chat").innerHTML='<div class="empty">Ask me anything about '+r.name+'.</div>';
+}
+
+function renderDashboard(r){
+  $("mainEmpty").classList.add("hidden");$("dashboard").classList.remove("hidden");
+  $("dsTitle").textContent=r.name+"  ·  "+r.rowCount+" rows";
+  // keep full editable data
+  curRows = (r.rows || r.sample || []).map(x=>({...x}));
+  curColumns = r.columns.slice().filter(c=>!String(c).startsWith("_"));
+  labelCols = r.dashboard.labelCols || [];
+  // pick the status column (prefer one literally named status)
+  statusCol = curColumns.find(c=>/status/i.test(c)) || (r.dashboard.categoryCards&&r.dashboard.categoryCards[0]&&r.dashboard.categoryCards[0].column) || null;
+  noteCol = curColumns.find(c=>/important\s*note|note/i.test(c)) || null;
+  nameColTbl = curColumns.find(c=>/attraction\s*name|event\s*name|\bname\b|attraction/i.test(c)) || curColumns[0] || null;
+  // restore any custom dropdown columns for this dataset
+  colOpts={};
+  try{ const saved=JSON.parse(localStorage.getItem("colOpts:"+activeDataset)||"{}"); Object.keys(saved).forEach(k=>{ if(curColumns.includes(k)) colOpts[k]=saved[k]; }); }catch{}
+  setMsg("editMsg","");
+  eventFilter="all";
+  buildEventFilters();
+  renderNotifs();
+  renderStats(r);
+  renderCharts(r);
+  renderTable();
+  maybeShowExtendAlert();
+}
+
+// ---- Monthly extend alert (day 25+) ----
+async function maybeShowExtendAlert(){
+  // admin sees the access button
+  if($("alertAccessBtn")) $("alertAccessBtn").classList.toggle("hidden", !ME.admin);
+  const mc=monthCols().filter(x=>x.col);
+  if(!mc.length) return;
+  const needing=curRows.filter(r=>rowStatus(r).hasNotYet);
+  if(!needing.length) return;
+  const day=new Date().getDate();
+  if(day<25) return; // only from the 25th onward
+  // check access
+  let canSee=false;
+  try{ const a=await api("/api/extend-alert/access"); canSee=a.canSee; }catch{ canSee=ME.admin; }
+  if(!canSee) return;
+  // don't nag more than once per day per browser
+  const key="extendAlertSeen:"+new Date().toISOString().slice(0,10);
+  if(sessionStorage && sessionStorage.getItem(key)) return;
+  const box=$("extendAlertList");
+  box.innerHTML=needing.slice(0,50).map(r=>{
+    const nm=nameColTbl?escapeHtml(String(r[nameColTbl]??"").trim()):"(event)";
+    const s=rowStatus(r);
+    return `<div style="padding:6px 0;border-bottom:1px solid var(--line)">🔴 <b>${nm||"(event)"}</b> <span style="color:var(--mut)">— ${s.notyet.length} month(s) not set</span></div>`;
+  }).join("");
+  $("extendAlert").classList.remove("hidden");
+  try{ sessionStorage && sessionStorage.setItem(key,"1"); }catch{}
+}
+$("extendAlertClose") && ($("extendAlertClose").onclick=()=>$("extendAlert").classList.add("hidden"));
+$("extendAlertGo") && ($("extendAlertGo").onclick=()=>{ $("extendAlert").classList.add("hidden"); setView("dash"); document.getElementById("tableWrap").scrollIntoView({behavior:"smooth"}); });
+
+// admin: manage who sees the alert
+$("alertAccessBtn") && ($("alertAccessBtn").onclick=async()=>{
+  const box=$("extendAccessList"); box.innerHTML="Loading…";
+  let users=[], current=[];
+  try{ users=await api("/api/admin/users"); }catch(e){ box.innerHTML=e.message; $("extendAccess").classList.remove("hidden"); return; }
+  try{ const a=await api("/api/extend-alert/access"); current=a.list||[]; }catch{}
+  box.innerHTML=users.filter(u=>u.email!==ME.email).map(u=>
+    `<label class="perm"><input type="checkbox" data-alert-email="${escapeHtml(u.email)}" ${current.includes(u.email)?"checked":""}/> ${escapeHtml(u.email)}</label>`
+  ).join("")||'<div class="empty">No other users yet.</div>';
+  box.querySelectorAll("input[data-alert-email]").forEach(cb=>cb.onchange=async()=>{
+    const chosen=[...box.querySelectorAll("input[data-alert-email]:checked")].map(x=>x.dataset.alertEmail);
+    try{ await api("/api/extend-alert/access",{method:"PUT",body:JSON.stringify({list:chosen})}); }
+    catch(e){ cb.checked=!cb.checked; alert(e.message); }
+  });
+  $("extendAccess").classList.remove("hidden");
+});
+function buildEventFilters(){
+  const box=$("eventFilters"); box.innerHTML="";
+  if(!statusCol){ return; }
+  const vals=[...new Set(curRows.map(r=>String(r[statusCol]??"").trim()).filter(Boolean))];
+  const mk=(f,label)=>{const s=document.createElement("span");if(f===eventFilter)s.className="active";s.textContent=label;s.onclick=()=>{eventFilter=f;buildEventFilters();renderTable();};return s;};
+  box.appendChild(mk("all","All ("+curRows.length+")"));
+  vals.forEach(v=>{const n=curRows.filter(r=>String(r[statusCol]??"").trim()===v).length;box.appendChild(mk(v,v+" ("+n+")"));});
+}
+
+// classify a status value into a highlight class
+function statusClass(v){
+  const s=String(v||"").trim().toLowerCase();
+  if(/end|finished|خلص|انتهى/.test(s)) return "hl-ended";
+  if(/exten|extend|متمدد|active/.test(s)) return "hl-extended";
+  if(/not\s*-?\s*yet|pending|لسه|لم/.test(s)) return "hl-notyet";
+  return "";
+}
+
+// ---- Month-based status ----
+const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+// find the actual column names in the sheet that match months (handles trailing spaces)
+function monthCols(){
+  return MONTHS.map(m=>curColumns.find(c=>String(c).trim().toLowerCase()===m.toLowerCase())||
+                        curColumns.find(c=>String(c).trim().toLowerCase().startsWith(m.toLowerCase())))
+              .map((c,i)=>({month:MONTHS[i],col:c}));
+}
+// classify a single month cell value
+function monthState(v){
+  const s=String(v||"").trim().toLowerCase();
+  if(!s) return "notyet";
+  if(/exten/.test(s)) return "extended";
+  if(/end/.test(s)) return "ended";
+  if(/not/.test(s)) return "notyet";
+  return "notyet";
+}
+// compute a summary status for a row from its month cells
+function rowStatus(row){
+  const mc=monthCols().filter(x=>x.col);
+  const ext=[], end=[], notyet=[];
+  mc.forEach(({month,col})=>{
+    const st=monthState(row[col]);
+    if(st==="extended") ext.push(month);
+    else if(st==="ended") end.push(month);
+    else notyet.push(month);
+  });
+  return {ext,end,notyet,hasNotYet:notyet.length>0};
+}
+
+function renderStats(r){
+  const s=$("statRow"); s.innerHTML="";
+  const cards=[];
+  const cc = r.dashboard.categoryCards && r.dashboard.categoryCards[0];
+  if(cc){
+    cards.push({k:"Total ("+cc.column.trim()+")", v:cc.total});
+    cc.breakdown.forEach(([label,count])=>{
+      const pct = cc.total ? Math.round(count/cc.total*100) : 0;
+      cards.push({k:label.trim(), v:count, sub:pct+"% of total"});
+    });
+  } else {
+    cards.push({k:"Rows",v:r.rowCount},{k:"Columns",v:r.columns.length},{k:"Numeric cols",v:r.dashboard.numericCols.length});
+    if(r.dashboard.stats[0]) cards.push({k:"Σ "+r.dashboard.stats[0].column, v:Math.round(r.dashboard.stats[0].sum).toLocaleString()});
+  }
+  // Growth: count events added recently (rows carry a hidden _added_at when added via the table)
+  const now=Date.now(), weekAgo=now-7*86400000, monthAgo=now-30*86400000;
+  const stamped=curRows.filter(x=>x._added_at);
+  const newWeek=stamped.filter(x=>x._added_at>=weekAgo).length;
+  const newMonth=stamped.filter(x=>x._added_at>=monthAgo).length;
+  if(stamped.length){
+    cards.push({k:"🆕 New this week", v:newWeek, sub:"added"});
+    cards.push({k:"🆕 New this month", v:newMonth, sub:"added"});
+  }
+  cards.forEach(c=>{const d=document.createElement("div");d.className="stat";d.innerHTML=`<div class="k">${c.k}</div><div class="v">${c.v}</div>`+(c.sub?`<div class="k" style="color:var(--acc);margin-top:2px">${c.sub}</div>`:"");s.appendChild(d);});
+}
+
+function renderCharts(r){
+  dashCharts.forEach(c=>c.destroy()); dashCharts=[];
+  const g=$("chartGrid"); g.innerHTML="";
+  r.dashboard.charts.forEach((ch,i)=>{
+    const total=ch.data.reduce((a,b)=>a+(+b||0),0);
+    // text summary line: "Label: n (x%)"
+    const summary=ch.labels.map((l,idx)=>{
+      const v=+ch.data[idx]||0; const pct=total?Math.round(v/total*100):0;
+      return `${String(l).trim()}: ${v} (${pct}%)`;
+    }).join("  ·  ");
+    const card=document.createElement("div");card.className="chart-summary";
+    card.innerHTML=`
+      <div class="cs-head" data-i="${i}">
+        <span class="cs-title">${ch.title}</span>
+        <span class="cs-toggle">▸ show chart</span>
+      </div>
+      <div class="cs-text">${summary}</div>
+      <div class="cs-canvas hidden"><canvas id="dc${i}" height="200"></canvas></div>`;
+    g.appendChild(card);
+  });
+  // wire expand/collapse — render the doughnut lazily on first open
+  g.querySelectorAll(".cs-head").forEach(head=>{
+    head.onclick=()=>{
+      const i=head.dataset.i;
+      const card=head.closest(".chart-summary");
+      const cv=card.querySelector(".cs-canvas");
+      const tog=card.querySelector(".cs-toggle");
+      const opening=cv.classList.contains("hidden");
+      cv.classList.toggle("hidden");
+      tog.textContent=opening?"▾ hide chart":"▸ show chart";
+      if(opening && !card._chart){
+        card._chart=makeChart($("dc"+i), r.dashboard.charts[i]);
+        dashCharts.push(card._chart);
+        card.scrollIntoView({behavior:"smooth",block:"center"});
+      }
+    };
+  });
+}
+
+// Notifications derived from the status column + month-based extension state
+function renderNotifs(){
+  const box=$("notifs"); box.innerHTML="";
+  const add=(cls,txt)=>{const d=document.createElement("div");d.className="notif "+cls;d.textContent=txt;box.appendChild(d);};
+  // month-based: events that still have any "Not-Yet" month need extending
+  const mc=monthCols().filter(x=>x.col);
+  if(mc.length){
+    const needing=curRows.filter(r=>rowStatus(r).hasNotYet);
+    if(needing.length>0){
+      add("danger",`🔴 ${needing.length} event(s) still need extending (have "Not-Yet" months) — please set their status`);
+    }
+  }
+  if(!statusCol){ return; }
+  const counts={};
+  curRows.forEach(r=>{ const v=String(r[statusCol]??"").trim(); if(v) counts[v]=(counts[v]||0)+1; });
+  const find=(re)=>Object.entries(counts).filter(([k])=>re.test(k)).reduce((a,[,n])=>a+n,0);
+  const notYet=find(/not\s*-?\s*yet|pending|لسه|لم/i);
+  const ended=find(/end|finished|done|خلص|انتهى/i);
+  const ext=find(/exten|extend|active|متمدد/i);
+  const add2=(cls,txt)=>{const d=document.createElement("div");d.className="notif "+cls;d.textContent=txt;box.appendChild(d);};
+  if(ended>0) add2("danger",`🔴 ${ended} event(s) ended`);
+  if(ext>0) add2("ok",`✅ ${ext} event(s) currently extended`);
+}
+
+// Editable table: text inputs for normal cells, dropdown for status, delete per row
+function renderTable(){
+  const STATUS_OPTS=["Exteneded","Ended","Not - Yet"];
+  const monthColSet=new Set(monthCols().filter(x=>x.col).map(x=>x.col));
+  let h="<table><thead><tr>"+curColumns.map(c=>`<th><span class="colhead"><span>${c}</span><span class="col-del" data-delcol="${escapeHtml(c)}" title="Delete column">✕</span></span></th>`).join("")+"<th></th></tr></thead><tbody>";
+  curRows.forEach((row,ri)=>{
+    const sv=statusCol?String(row[statusCol]??"").trim():"";
+    const hl=statusClass(sv);
+    const matches = eventFilter==="all" || sv===eventFilter;
+    if(!matches) return;                                   // hide non-matching rows entirely
+    const rowCls=hl;                                       // colour by status
+    h+=`<tr class="${rowCls}">`+curColumns.map(c=>{
+      const val=(row[c]??"").toString().replace(/"/g,"&quot;");
+      if(c===statusCol){
+        const opts=STATUS_OPTS.includes((row[c]||"").trim())?STATUS_OPTS:[row[c]||"",...STATUS_OPTS];
+        return `<td><select data-r="${ri}" data-c="${c}">`+
+          [...new Set(opts)].map(o=>`<option ${String(o).trim()===String(row[c]||"").trim()?"selected":""}>${o}</option>`).join("")+
+          `</select></td>`;
+      }
+      // month columns become colored quick-pick dropdowns
+      if(monthColSet.has(c)){
+        const st=monthState(row[c]);
+        return `<td class="cbcell"><select class="monthsel ms-${st}" data-r="${ri}" data-c="${c}" data-month="1">`+
+          `<option value="" ${st==="notyet"?"selected":""}>— Not-Yet</option>`+
+          `<option value="Exteneded" ${st==="extended"?"selected":""}>Extended</option>`+
+          `<option value="Ended" ${st==="ended"?"selected":""}>Ended</option>`+
+          `</select></td>`;
+      }
+      // custom dropdown columns (added by the user)
+      if(colOpts[c]){
+        const cur=String(row[c]??"").trim();
+        const opts=colOpts[c];
+        const all=opts.includes(cur)||!cur?opts:[cur,...opts];
+        return `<td><select data-r="${ri}" data-c="${c}"><option value="" ${!cur?"selected":""}>—</option>`+
+          all.map(o=>`<option ${String(o).trim()===cur?"selected":""}>${escapeHtml(o)}</option>`).join("")+
+          `</select></td>`;
+      }
+      // name column gets a bell button that opens the note editor
+      if(c===nameColTbl){
+        const hasNote = noteCol && String(row[noteCol]??"").trim().length>0;
+        const bell = `<span class="note-bell ${hasNote?'on':''}" data-note="${ri}" title="${hasNote?'Important note':'Add a note'}">${hasNote?'🔔':'🔕'}</span>`;
+        return `<td><div class="namecell">${bell}<input data-r="${ri}" data-c="${c}" value="${val}"/></div></td>`;
+      }
+      return `<td><input data-r="${ri}" data-c="${c}" value="${val}"/></td>`;
+    }).join("")+`<td class="delcell" data-del="${ri}" title="Delete">🗑</td></tr>`;
+  });
+  h+="</tbody></table>"; $("tableWrap").innerHTML=h;
+  // wire events
+  $("tableWrap").querySelectorAll("input,select").forEach(el=>{
+    const handler=()=>{
+      curRows[+el.dataset.r][el.dataset.c]=el.value;
+      if(el.dataset.month){
+        const st=monthState(el.value);
+        el.className="monthsel ms-"+st;
+        renderStatusCol(+el.dataset.r);
+      }
+      renderNotifs();
+    };
+    el.addEventListener("input",handler);
+    if(el.tagName==="SELECT") el.addEventListener("change",handler);
+  });
+  $("tableWrap").querySelectorAll(".delcell").forEach(el=>{
+    el.addEventListener("click",()=>{ curRows.splice(+el.dataset.del,1); buildEventFilters(); renderTable(); renderNotifs(); });
+  });
+  $("tableWrap").querySelectorAll(".note-bell").forEach(el=>{
+    el.addEventListener("click",()=>openNoteEditor(+el.dataset.note));
+  });
+  $("tableWrap").querySelectorAll(".col-del").forEach(el=>{
+    el.addEventListener("click",()=>deleteColumn(el.dataset.delcol));
+  });
+}
+// Delete a column (with confirm), also cleaning its data + any dropdown config
+function deleteColumn(col){
+  if(!(ME.perms&&ME.perms.edit)){ alert("You don't have edit access."); return; }
+  if(!confirm(`Delete the column "${col}"? This removes its data from all rows.`)) return;
+  curColumns=curColumns.filter(c=>c!==col);
+  curRows.forEach(r=>{ delete r[col]; });
+  if(colOpts && colOpts[col]) delete colOpts[col];
+  if(statusCol===col) statusCol=null;
+  if(noteCol===col) noteCol=null;
+  buildEventFilters(); renderTable(); renderNotifs();
+  setMsg("editMsg",`Column "${col}" removed — press Save changes to keep it.`,true);
+}
+// Add column button + modal
+$("addColBtn") && ($("addColBtn").onclick=()=>{
+  if(!(ME.perms&&ME.perms.edit)){ alert("You don't have edit access."); return; }
+  if(!curColumns.length){ alert("Open a dataset first."); return; }
+  $("addColName").value=""; $("addColType").value="text"; $("addColOpts").value="";
+  $("addColOptsWrap").classList.add("hidden");
+  $("addColModal").classList.remove("hidden");
+});
+$("addColType") && ($("addColType").onchange=()=>{
+  $("addColOptsWrap").classList.toggle("hidden",$("addColType").value!=="list");
+});
+$("addColSave") && ($("addColSave").onclick=()=>{
+  const name=$("addColName").value.trim();
+  if(!name){ alert("Type a column name."); return; }
+  if(curColumns.includes(name)){ alert("A column with this name already exists."); return; }
+  curColumns.push(name);
+  curRows.forEach(r=>{ if(!(name in r)) r[name]=""; });
+  if($("addColType").value==="list"){
+    const opts=$("addColOpts").value.split(",").map(s=>s.trim()).filter(Boolean);
+    colOpts[name]=opts.length?opts:["Yes","No"];
+  }
+  $("addColModal").classList.add("hidden");
+  renderTable();
+  setMsg("editMsg",`Column "${name}" added — press Save changes to keep it.`,true);
+});
+// update the Status cell for a row after month change (auto summary)
+function renderStatusCol(ri){
+  if(!statusCol) return;
+  const s=rowStatus(curRows[ri]);
+  let label;
+  if(s.hasNotYet) label="Not - Yet";
+  else if(s.ext.length && !s.end.length) label="Exteneded";
+  else if(s.end.length && !s.ext.length) label="Ended";
+  else if(s.ext.length) label="Exteneded";
+  else label="Ended";
+  curRows[ri][statusCol]=label;
+  // update the select in the row if visible
+  const sel=$("tableWrap").querySelector(`select[data-r="${ri}"][data-c="${CSS.escape(statusCol)}"]`);
+  if(sel){ const o=[...sel.options].find(o=>o.value.trim()===label); if(o) sel.value=o.value; }
+}
+
+// ---- Important Note editor ----
+function openNoteEditor(ri){
+  if(!noteCol){ alert("This sheet has no 'Important Note' column."); return; }
+  const row=curRows[ri];
+  const name=nameColTbl?String(row[nameColTbl]??"").trim():"this event";
+  $("noteEventName").textContent=name||"this event";
+  const ta=$("noteText");
+  ta.value=String(row[noteCol]??"");
+  const canEdit=ME.perms&&ME.perms.edit;
+  ta.readOnly=!canEdit;
+  $("noteSaveBtn").style.display=canEdit?"":"none";
+  $("noteEditor").classList.remove("hidden");
+  $("noteSaveBtn").onclick=()=>{
+    curRows[ri][noteCol]=ta.value.trim();
+    $("noteEditor").classList.add("hidden");
+    renderTable(); renderNotifs();
+    setMsg("editMsg","Note updated — press Save changes to keep it.",true);
+  };
+}
+
+// Add a blank event row
+$("addRowBtn").onclick=()=>{
+  const blank={}; curColumns.forEach(c=>blank[c]="");
+  if(statusCol) blank[statusCol]="Not - Yet";
+  curRows.unshift(blank); buildEventFilters(); renderTable(); renderNotifs();
+};
+
+// Save edited rows to the backend, then refresh stats/charts
+$("saveBtn").onclick=async()=>{
+  if(!activeDataset){ setMsg("editMsg","Open a dataset first.",false); return; }
+  setMsg("editMsg","Saving…",true);
+  try{
+    const r=await api("/api/datasets/"+activeDataset+"/rows",{method:"PUT",body:JSON.stringify({rows:curRows,columns:curColumns})});
+    try{ localStorage.setItem("colOpts:"+activeDataset, JSON.stringify(colOpts)); }catch{}
+    setMsg("editMsg","Saved ✓ — stats updated.",true);
+    renderStats(r); renderCharts(r); renderNotifs();
+  }catch(e){ setMsg("editMsg",e.message,false); }
+};
+
+const COLORS=["#a06bff","#7fb4ff","#5fd17e","#ff5d5d","#c79bff","#9bd0ff","#ffb86b"];
+function makeChart(canvas,ch){
+  const type=ch.type==="pie"?"doughnut":ch.type||"bar";
+  return new Chart(canvas,{
+    type,
+    data:{labels:ch.labels,datasets:[{label:ch.title,data:ch.data,
+      backgroundColor:type==="line"?"rgba(160,107,255,.18)":ch.labels.map((_,i)=>COLORS[i%COLORS.length]),
+      borderColor:"#a06bff",fill:type==="line",tension:.3,borderWidth:type==="line"?2:0}]},
+    options:{plugins:{legend:{display:type==="doughnut",labels:{color:"#eceef5"}}},
+      scales:type==="doughnut"?{}:{x:{ticks:{color:"#9097ad"},grid:{color:"#2a2d3d"}},y:{ticks:{color:"#9097ad"},grid:{color:"#2a2d3d"}}}}
+  });
+}
+
+// ASSISTANT
+document.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{ $("ask").value=c.dataset.q; sendAsk(); });
+$("askBtn").onclick=sendAsk;
+$("ask").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendAsk();}});
+
+function bubble(text,who){
+  const e=$("chat"); if(e.querySelector(".empty"))e.innerHTML="";
+  const b=document.createElement("div");b.className="bubble "+who;b.textContent=text;e.appendChild(b);e.scrollTop=e.scrollHeight;return b;
+}
+
+async function sendAsk(){
+  const q=$("ask").value.trim(); if(!q) return;
+  $("ask").value=""; bubble(q,"u"); chatHistory.push({role:"user",content:q});
+  const thinking=bubble("…","a"); $("askBtn").disabled=true;
+  try{
+    const r=await api("/api/assistant",{method:"POST",body:JSON.stringify({datasetId:activeDataset,message:q,history:chatHistory.slice(0,-1)})});
+    thinking.textContent=r.reply||"(no reply)";
+    chatHistory.push({role:"assistant",content:r.reply||""});
+    if(r.chart){
+      const card=document.createElement("div");card.className="chart-card";card.style.marginTop="8px";
+      const cid="ac"+Date.now();card.innerHTML=`<h3>${r.chart.title||"Chart"}</h3><canvas id="${cid}" height="160"></canvas>`;
+      thinking.after(card); makeChart($(cid),r.chart);
+    }
+  }catch(e){thinking.textContent="⚠ "+e.message;thinking.classList.add("err");}
+  $("askBtn").disabled=false;
+}
+
+// ---- Keyboard shortcuts ----
+function anyModalOpen(){ return !$("taskModal").classList.contains("hidden") || !$("shortcutsModal").classList.contains("hidden"); }
+function closeAllModals(){ $("taskModal").classList.add("hidden"); $("shortcutsModal").classList.add("hidden"); }
+function openShortcuts(){ closeAllModals(); $("shortcutsModal").classList.remove("hidden"); }
+$("scClose").onclick=()=>$("shortcutsModal").classList.add("hidden");
+$("shortcutsModal").onclick=(e)=>{ if(e.target===$("shortcutsModal")) $("shortcutsModal").classList.add("hidden"); };
+$("helpFab").onclick=openShortcuts;
+
+let gPending=false, gTimer=null;
+document.addEventListener("keydown",(e)=>{
+  // ignore while typing in a field
+  const tag=(e.target.tagName||"").toLowerCase();
+  const typing = tag==="input"||tag==="textarea"||tag==="select"||e.target.isContentEditable;
+  // Esc always closes modals
+  if(e.key==="Escape"){ closeAllModals(); return; }
+  // only run shortcuts inside the app, not on login, and not while typing
+  if($("appView").classList.contains("hidden")||typing||e.metaKey||e.ctrlKey||e.altKey) return;
+
+  if(gPending){
+    gPending=false; clearTimeout(gTimer);
+    if(e.key.toLowerCase()==="d"){ setView("dash"); return; }
+    if(e.key.toLowerCase()==="t"){ setView("tasks"); renderTasks(); return; }
+    if(e.key.toLowerCase()==="p"){ setView("people"); renderPeople(); return; }
+    return;
+  }
+  if(e.key.toLowerCase()==="g"){ gPending=true; gTimer=setTimeout(()=>gPending=false,1200); return; }
+  if(e.key.toLowerCase()==="n"){ if(!anyModalOpen()){ setView("tasks"); openTaskModal(); } return; }
+  if(e.key==="?"){ openShortcuts(); return; }
+});
+
+// BOOT
+(async()=>{
+  if(token){try{const me=await api("/api/me");enterApp(me.email);return;}catch{localStorage.removeItem("token");token=null;}}
+  show("login");
+})();
+</script>
+</body>
+</html>
